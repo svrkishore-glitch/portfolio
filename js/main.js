@@ -10,7 +10,8 @@ function closeIntro() {
   setTimeout(() => intro?.remove(), 380);
 }
 
-if (prefersReduced) {
+// Let direct links to sections open without covering the requested content.
+if (prefersReduced || location.hash) {
   intro?.remove();
 } else {
   const bootLines = document.getElementById('bootLines');
@@ -42,13 +43,22 @@ if (prefersReduced) {
 }
 
 // Theme preference: saved choice wins; otherwise follow system setting.
-const savedTheme = localStorage.getItem('kishore-theme');
-document.documentElement.dataset.theme =
-  savedTheme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+try {
+  const savedTheme = localStorage.getItem('kishore-theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') theme = savedTheme;
+} catch {
+  // Embedded browsers may block storage. Keep the system theme instead.
+}
+document.documentElement.dataset.theme = theme;
 document.getElementById('themeToggle').onclick = () => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
-  localStorage.setItem('kishore-theme', next);
+  try {
+    localStorage.setItem('kishore-theme', next);
+  } catch {
+    // The toggle still works for this visit.
+  }
 };
 
 // Mobile nav drawer
@@ -170,7 +180,6 @@ const fallbackCurated = [
   },
 ];
 
-let allProjects = [];
 const projectRepoCacheKey = 'kishore-project-repos';
 const projectSyncCacheKey = 'kishore-project-repos-lastSynced';
 
@@ -219,10 +228,9 @@ function readableRepoName(name) {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function setProjectsStatus(message, showRetry = false) {
-  const statusEl = document.getElementById('projectsStatus');
-  if (!statusEl) return;
-  statusEl.innerHTML = esc(message);
+function setProjectsNotice(message, showRetry = false) {
+  const statusEl = document.getElementById('projectsNotice');
+  statusEl.textContent = message;
   if (showRetry) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -234,10 +242,10 @@ function setProjectsStatus(message, showRetry = false) {
 }
 
 async function loadProjects() {
-  setProjectsStatus('Loading project metadata...');
+  setProjectsNotice('Loading the full project list…');
   let curatedList = fallbackCurated;
   try {
-    const curResp = await fetch(`data/curated.json?t=${Date.now()}`, { cache: 'no-store' });
+    const curResp = await fetch('data/curated.json', { cache: 'no-cache' });
     if (curResp.ok) {
       const parsed = await curResp.json();
       if (Array.isArray(parsed) && parsed.length) curatedList = parsed;
@@ -250,7 +258,7 @@ async function loadProjects() {
   let loadedFromNetwork = false;
   let lastSynced = '';
   try {
-    const r = await fetch(`data/github.json?t=${Date.now()}`, { cache: 'no-store' });
+    const r = await fetch('data/github.json', { cache: 'no-cache' });
     if (!r.ok) throw new Error('GitHub project data request failed');
     const data = await r.json();
     repos = Array.isArray(data) ? data : data.repos || [];
@@ -273,6 +281,16 @@ async function loadProjects() {
     }
   }
 
+  const sync = document.getElementById('projectSync');
+  sync.textContent = lastSynced
+    ? `Synced ${new Date(lastSynced).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
+    : '';
+  const fallback = repos.length ? 'Using cached projects.' : 'Showing curated projects only.';
+  setProjectsNotice(loadedFromNetwork ? '' : fallback, !loadedFromNetwork);
+  renderFilters(mergeProjects(curatedList, repos));
+}
+
+function mergeProjects(curatedList, repos) {
   const repoByKey = new Map(repos.map((r) => [norm(r.name), { ...r, _tags: projectTags(r) }]));
   const curatedOrder = new Map(curatedList.map((c, idx) => [norm(c.repo || c.name), idx]));
   const combined = new Map();
@@ -302,49 +320,79 @@ async function loadProjects() {
     }
   });
 
-  allProjects = [...combined.values()].sort((a, b) => {
+  return [...combined.values()].sort((a, b) => {
     if (a._priority !== b._priority) return a._priority - b._priority;
     return (b.pushed_at || b.updated_at || '').localeCompare(a.pushed_at || a.updated_at || '');
   });
+}
 
-  const chips = [...new Set(allProjects.flatMap((p) => p._tags || []))].sort((a, b) => a.localeCompare(b));
-  renderFilters(['All', ...chips]);
-  renderProjects('All');
+function projectCategory(project) {
+  // Some synced repositories have no topics; their overview still describes the stack.
+  const overview = project.topics?.length ? '' : project.overview;
+  const stack = [project.badge, ...project._tags, overview].join(' ');
+  const client = /\b(frontend|react|next\.js|html5?|canvas|chart\.js)\b/i.test(stack);
+  const server = /\b(backend|express|node\.js|fastapi|supabase|firebase|rest[- ]api)\b/i.test(stack);
+  if ((client && server) || /\bfull[- ]?stack\b/i.test(stack)) return 'Full-stack';
+  if (/\b(ai|rag|langchain|faiss|groq|gemini|n8n|automation)\b/i.test(stack)) return 'AI tools';
+  if (server) return 'Backend';
+  if (client) return 'Frontend';
+}
 
-  if (loadedFromNetwork && lastSynced) {
-    const dateLabel = new Date(lastSynced).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-    setProjectsStatus(`Showing ${allProjects.length} projects · synced ${dateLabel}`);
-  } else if (!loadedFromNetwork) {
-    setProjectsStatus('Showing curated project list (live GitHub snapshot unavailable).', true);
-  } else {
-    setProjectsStatus('');
+function renderFilters(projects) {
+  const filters = document.getElementById('filters');
+  const tagSelect = document.getElementById('projectTag');
+  const previousCategory = filters.querySelector('[aria-pressed="true"]')?.dataset.filter;
+  const buttons = [...filters.querySelectorAll('button')];
+  const groups = new Map(buttons.map((button) => [button.dataset.filter, []]));
+  groups.set('All', projects);
+  for (const project of projects) {
+    groups.get(projectCategory(project))?.push(project);
+    if (safeUrl(project.homepage)) groups.get('Live demos').push(project);
   }
+
+  function selectCategory(category, previousTag = '') {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.filter === category));
+    }
+
+    // Only offer matching tags. Keep curated capitalization and preserve symbols such as C++.
+    const group = groups.get(category);
+    const tags = new Map();
+    for (const project of group) {
+      for (const tag of project._tags) {
+        const key = tag.toLowerCase();
+        if (!tags.has(key)) tags.set(key, tag);
+      }
+    }
+    tagSelect.replaceChildren(new Option('All tags', ''));
+    for (const [key, label] of [...tags].sort(([a], [b]) => a.localeCompare(b))) {
+      tagSelect.add(new Option(label, key));
+    }
+    tagSelect.disabled = !tags.size;
+    if (tags.has(previousTag)) tagSelect.value = previousTag;
+
+    function applyTag() {
+      const tag = tagSelect.value;
+      const matches = tag ? group.filter(p => p._tags.some(t => t.toLowerCase() === tag)) : group;
+      renderProjects(matches, projects.length);
+    }
+    tagSelect.onchange = applyTag;
+    applyTag();
+  }
+
+  // Reuse the buttons so the snapshot arriving won't interrupt keyboard navigation.
+  for (const button of buttons) {
+    const category = button.dataset.filter;
+    button.hidden = category !== 'All' && !groups.get(category).length;
+    button.onclick = () => selectCategory(category);
+  }
+  selectCategory(groups.get(previousCategory)?.length ? previousCategory : 'All', tagSelect.value);
+  document.getElementById('projectToolbar').hidden = false;
 }
 
-function renderFilters(tags) {
-  const box = document.getElementById('filters');
-  box.innerHTML = tags
-    .map(
-      (t, i) =>
-        `<button class="chip ${i === 0 ? 'selected' : ''}" type="button" aria-pressed="${i === 0 ? 'true' : 'false'}" data-filter="${esc(t)}">${esc(t)}</button>`
-    )
-    .join('');
-  box.querySelectorAll('button').forEach((b) => {
-    b.onclick = () => {
-      box.querySelectorAll('button').forEach((x) => {
-        const isSelected = x === b;
-        x.classList.toggle('selected', isSelected);
-        x.setAttribute('aria-pressed', String(isSelected));
-      });
-      renderProjects(b.dataset.filter);
-    };
-  });
-}
-
-function renderProjects(filter = 'All') {
-  const list = allProjects.filter(
-    (p) => filter === 'All' || (p._tags || []).some((t) => t.toLowerCase() === filter.toLowerCase())
-  );
+function renderProjects(list, total) {
+  const count = list.length === total ? total : `${list.length} of ${total}`;
+  document.getElementById('projectCount').textContent = `${count} ${total === 1 ? 'project' : 'projects'}`;
   const grid = document.getElementById('projectsGrid');
   grid.innerHTML = list.length
     ? list
@@ -377,6 +425,8 @@ function renderProjects(filter = 'All') {
     : '<div class="card empty">No projects match this filter yet.</div>';
 }
 
+// Keep filtering usable even while the network requests are pending.
+renderFilters(mergeProjects(fallbackCurated, []));
 loadProjects();
 
 function num(v) {
@@ -447,8 +497,6 @@ const profileFallbacks = {
   },
 };
 
-const profileVersion = {};
-
 async function loadProfile(id, path, url, type) {
   const root = document.getElementById(id);
   const sync = root.querySelector('.sync');
@@ -457,7 +505,7 @@ async function loadProfile(id, path, url, type) {
     let d = profileFallbacks[id];
     let fileLoaded = false;
     try {
-      const r = await fetch(`${path}?t=${Date.now()}`, { cache: 'no-store' });
+      const r = await fetch(path, { cache: 'no-cache' });
       if (r.ok) {
         const latest = await r.json();
         if (latest.lastSynced) {
@@ -469,8 +517,6 @@ async function loadProfile(id, path, url, type) {
       // Fallback to embedded snapshot.
     }
 
-    if (profileVersion[id] === d.lastSynced) return;
-    profileVersion[id] = d.lastSynced;
     sync.textContent =
       (fileLoaded ? 'Synced ' : 'Saved snapshot · ') +
       new Date(d.lastSynced).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -555,12 +601,6 @@ async function loadProfile(id, path, url, type) {
 
 loadProfile('leetcode', 'data/leetcode.json', 'https://leetcode.com/u/svr_kishore/', 'lc');
 loadProfile('gfg', 'data/gfg.json', 'https://www.geeksforgeeks.org/profile/svrkishonvno', 'gfg');
-
-setInterval(() => {
-  loadProjects();
-  loadProfile('leetcode', 'data/leetcode.json', 'https://leetcode.com/u/svr_kishore/', 'lc');
-  loadProfile('gfg', 'data/gfg.json', 'https://www.geeksforgeeks.org/profile/svrkishonvno', 'gfg');
-}, 60000);
 
 document.getElementById('copyEmail').onclick = async () => {
   try {
@@ -704,7 +744,7 @@ if (finePointer && !prefersReduced) {
     }
     const target = e.target instanceof Element ? e.target : null;
     const formField = !!target?.closest('input, textarea');
-    const hot = !formField && !!target?.closest('a, button, .chip');
+    const hot = !formField && !!target?.closest('a, button, select');
     ring.classList.toggle('hover', hot);
     ring.classList.toggle('form-hover', formField);
     glow.classList.toggle('form-hover', formField);

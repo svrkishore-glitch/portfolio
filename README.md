@@ -5,7 +5,7 @@ Static personal developer portfolio showcasing featured backend, full-stack, and
 ## Features
 
 - **Curated Project Showcase:** Prioritizes verified engineering repositories (`SpinCycle-Bikes`, `LandslideGuard NER`, `SmartFinance`, `GoYatri`, `HR Policy RAG Assistant`, `SVS Traders`) with honest prototype labels, team contribution notes, and working demo/repo links.
-- **Interactive Filtering & Fallbacks:** Tag-based project filtering, `localStorage` caching, and graceful fallback states when snapshot JSON files are unavailable.
+- **Project Filters & Fallbacks:** Browse by category or live demo, then narrow results by tag. Filters work immediately on the built-in projects, even with browser storage blocked. Snapshots load once per visit and preserve valid selections. If the GitHub snapshot fails, cached or curated projects remain filterable with a manual retry.
 - **Automated Snapshot Sync:** Python script (`scripts/sync.py`) fetches GitHub repository metadata, LeetCode stats, and GeeksforGeeks stats, committing changes only when underlying data changes.
 - **Accessibility & Theme Support:** Dark/light theme toggle, keyboard skip link, `prefers-reduced-motion` support, and responsive mobile navigation.
 
