@@ -687,7 +687,7 @@ textarea:focus-visible {
 
 .profileStats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: 10px;
   margin: 18px 0;
 }
@@ -830,17 +830,20 @@ textarea:focus-visible {
   margin-top: 12px;
 }
 
-.lcMonthLabels {
+/* Let every week fit inside the card, even on narrow screens. */
+.lcMonthLabels,
+.lcHeatmap {
   display: grid;
-  grid-template-columns: repeat(54, minmax(4px, 1fr));
+  grid-template-columns: repeat(54, minmax(0, 1fr));
+}
+
+.lcMonthLabels {
   height: 17px;
   color: var(--muted);
   font-size: 0.65rem;
 }
 
 .lcHeatmap {
-  display: grid;
-  grid-template-columns: repeat(54, minmax(4px, 1fr));
   grid-template-rows: repeat(7, 9px);
   gap: 3px;
   overflow: hidden;
@@ -908,6 +911,10 @@ textarea:focus-visible {
 
 .lcRecentItem:nth-child(odd) {
   background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.lcRecentItem strong {
+  overflow-wrap: anywhere;
 }
 
 .lcRecentItem span {
@@ -1372,24 +1379,27 @@ footer {
 
 @media (max-width: 850px) {
   .projectsGrid { grid-template-columns: repeat(2, 1fr); }
+  .profiles { grid-template-columns: minmax(0, 1fr); }
   .hero { gap: 15px; }
   .navlinks { gap: 14px; }
 }
 
 @media (max-width: 680px) {
-  .lcOverview { grid-template-columns: 1fr; }
+  .lcOverview { grid-template-columns: minmax(0, 1fr); }
   .lcSolvedPanel { min-height: 160px; }
   .lcActivityHead span { width: 100%; margin-left: 0; }
   .lcHeatmap { grid-template-rows: repeat(7, 6px); gap: 2px; }
   .lcMonthLabels { font-size: 0.55rem; }
   .wrap { width: min(100% - 30px, 560px); }
-  .menuBtn { display: block; }
+  .menuBtn { display: block; min-width: 44px; min-height: 44px; }
   .navlinks {
     display: none;
     position: absolute;
     top: 72px;
     left: 0;
     right: 0;
+    max-height: calc(100dvh - 72px);
+    overflow-y: auto;
     padding: 18px 24px;
     background: var(--bg);
     border-bottom: 1px solid var(--line);
@@ -1406,11 +1416,21 @@ footer {
   .tag1 { right: -5px; top: 35px; }
   .tag2 { left: -4px; bottom: 40px; }
   .section { padding: 70px 0; }
-  .aboutgrid, .skillsGrid, .profiles, .eduGrid, .contactGrid, .achievementGrid { grid-template-columns: 1fr; }
+  .aboutgrid, .skillsGrid, .eduGrid, .contactGrid, .achievementGrid { grid-template-columns: 1fr; }
   .projectsGrid { grid-template-columns: 1fr; }
   .footerin { flex-direction: column; text-align: center; }
   .particleCanvas { opacity: 0.28; }
   .bootBox { padding: 20px; }
+}
+
+@media (max-width: 480px) {
+  .profileCard { padding: 16px; }
+  .lcActivityHead { display: block; font-size: 0.78rem; text-wrap: balance; }
+  .lcActivityHead span { display: none; } /* Already shown above in .lcMeta. */
+  .lcMonthLabels { font-size: 0.625rem; }
+  .lcMonthLabels span:nth-child(even) { display: none; }
+  .lcHeatmap { gap: 1px; }
+  .lcRecentItem { flex-direction: column; gap: 2px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
