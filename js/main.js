@@ -10,7 +10,8 @@ function closeIntro() {
   setTimeout(() => intro?.remove(), 380);
 }
 
-if (prefersReduced) {
+// Let direct links to sections open without covering the requested content.
+if (prefersReduced || location.hash) {
   intro?.remove();
 } else {
   const bootLines = document.getElementById('bootLines');
@@ -42,13 +43,22 @@ if (prefersReduced) {
 }
 
 // Theme preference: saved choice wins; otherwise follow system setting.
-const savedTheme = localStorage.getItem('kishore-theme');
-document.documentElement.dataset.theme =
-  savedTheme || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+let theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+try {
+  const savedTheme = localStorage.getItem('kishore-theme');
+  if (savedTheme === 'light' || savedTheme === 'dark') theme = savedTheme;
+} catch {
+  // Embedded browsers may block storage. Keep the system theme instead.
+}
+document.documentElement.dataset.theme = theme;
 document.getElementById('themeToggle').onclick = () => {
   const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = next;
-  localStorage.setItem('kishore-theme', next);
+  try {
+    localStorage.setItem('kishore-theme', next);
+  } catch {
+    // The toggle still works for this visit.
+  }
 };
 
 // Mobile nav drawer
@@ -101,83 +111,75 @@ const fallbackCurated = [
     repo: 'SpinCycle-Bikes',
     alwaysShow: true,
     badge: 'Backend API · Team (Server & Routes)',
-    description:
-      'Campus bike-sharing REST API with Node.js, Express 5, SQLite, parameterized queries, pagination, conflict checks, and 48 automated tests.',
+    description: 'Campus bike-sharing API with 48 automated tests.',
     html_url: 'https://github.com/svrkishore-glitch/SpinCycle-Bikes',
     topics: ['Node.js', 'Express', 'SQLite', 'REST API'],
-    outcome: 'Owned server.js & routes.js (middleware, routing, 404 & centralized error handling).',
+    outcome: 'I built the Express server, routes, middleware and centralized error handling.',
   },
   {
     name: 'LandslideGuard NER',
     repo: 'landslide-monitoring-prototype',
     alwaysShow: true,
     badge: 'Prototype · Full-Stack',
-    description:
-      'Northeast India rainfall and slope-monitoring prototype built with React 19, Leaflet, FastAPI, Open-Meteo forecasts, and an optional local vision-model experiment.',
+    description: 'Maps 24-hour rainfall forecasts for eight cities in Northeast India.',
     html_url: 'https://github.com/svrkishore-glitch/landslide-monitoring-prototype',
     topics: ['React', 'FastAPI', 'Python', 'Leaflet'],
-    outcome: 'Honest prototype scoping with fixed-fixture API tests and graceful offline fallback.',
+    outcome: 'The map shows rainfall, not landslide risk. If FastAPI is down, it fetches forecasts directly from Open-Meteo.',
   },
   {
     name: 'Developer Portfolio',
     repo: 'portfolio',
     alwaysShow: true,
     badge: 'Static Web + CI Sync',
-    description:
-      'Static developer portfolio with zero runtime dependencies, automated GitHub/LeetCode/GFG snapshot syncing, and GitHub Pages CI deployment.',
+    description: 'A static portfolio with automatically updated coding profiles.',
     html_url: 'https://github.com/svrkishore-glitch/portfolio',
     homepage: 'https://svrkishore-glitch.github.io/portfolio/',
     topics: ['JavaScript', 'HTML/CSS', 'Python', 'GitHub Actions'],
-    outcome: 'Modularized UI with change-only snapshot sync to prevent empty commit churn.',
+    outcome: 'A daily Python job saves new profile snapshots only when the data changes.',
   },
   {
     name: 'SmartFinance',
     repo: 'SMART-FINANCE-',
     alwaysShow: true,
     badge: 'Full-Stack · Demo',
-    description:
-      'Personal finance tracker with Express, SQLite, Chart.js analytics, budget summaries, and optional AI insights using synthetic demo data.',
+    description: 'Budget tracker with spending charts and synthetic demo data.',
     html_url: 'https://github.com/svrkishore-glitch/SMART-FINANCE-',
     topics: ['JavaScript', 'Node.js', 'SQLite', 'Chart.js'],
-    outcome: 'Relational SQLite schema with indexed queries, budget tracking, and demo-mode isolation.',
+    outcome: 'SQLite stores amounts in whole paise to avoid floating-point rounding errors.',
   },
   {
     name: 'GoYatri',
     repo: 'Go-Yatri',
     alwaysShow: true,
     badge: 'Full-Stack · Live Demo',
-    description:
-      'Multi-mode travel booking app (buses, trains, flights) with interactive seat selection, role-based views, and Firebase Auth/Firestore transactions.',
+    description: 'Book bus seats by route. Train and flight bookings are simulated.',
     homepage: 'https://goyatri.vercel.app',
     html_url: 'https://github.com/svrkishore-glitch/Go-Yatri',
     topics: ['React', 'Firebase', 'Zustand', 'Tailwind CSS'],
-    outcome: 'Deployed on Vercel with Firestore security rules and transactional seat booking.',
+    outcome: 'Firestore transactions check for seat conflicts on overlapping legs of a bus trip.',
   },
   {
     name: 'HR Policy RAG Assistant',
-    repo: 'streamlit-2',
+    repo: 'HR-Policy-RAG-Assistant',
     alwaysShow: true,
     badge: 'AI / RAG · Python',
-    description:
-      'Document-grounded HR policy Q&A chatbot built with Streamlit, LangChain, Hugging Face embeddings, FAISS vector search, and Groq LLM.',
-    html_url: 'https://github.com/svrkishore-glitch/streamlit-2',
+    description: 'Answers employee questions with citations from sample HR policies.',
+    html_url: 'https://github.com/svrkishore-glitch/HR-Policy-RAG-Assistant',
     topics: ['Python', 'Streamlit', 'LangChain', 'FAISS'],
-    outcome: 'Deterministic PDF corpus loading with scope classification and source citations.',
+    outcome: 'Six evaluation cases cover policy facts, unrelated questions and unsupported claims.',
   },
   {
     name: 'SVS Traders',
     repo: 'svs-traders',
     alwaysShow: true,
     badge: 'Full-Stack · Business App',
-    description:
-      'Inventory, billing, and returns management app built with React, Vite, Tailwind CSS, and Supabase.',
+    description: 'Manages retail inventory, invoices and returns.',
     html_url: 'https://github.com/svrkishore-glitch/svs-traders',
     topics: ['React', 'Supabase', 'Vite', 'Tailwind CSS'],
-    outcome: 'Supports stock uploads, invoice generation, and returns workflows.',
+    outcome: 'PostgreSQL functions update invoices and stock in a single transaction.',
   },
 ];
 
-let allProjects = [];
 const projectRepoCacheKey = 'kishore-project-repos';
 const projectSyncCacheKey = 'kishore-project-repos-lastSynced';
 
@@ -226,10 +228,9 @@ function readableRepoName(name) {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function setProjectsStatus(message, showRetry = false) {
-  const statusEl = document.getElementById('projectsStatus');
-  if (!statusEl) return;
-  statusEl.innerHTML = esc(message);
+function setProjectsNotice(message, showRetry = false) {
+  const statusEl = document.getElementById('projectsNotice');
+  statusEl.textContent = message;
   if (showRetry) {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -241,10 +242,10 @@ function setProjectsStatus(message, showRetry = false) {
 }
 
 async function loadProjects() {
-  setProjectsStatus('Loading project metadata...');
+  setProjectsNotice('Loading the full project list…');
   let curatedList = fallbackCurated;
   try {
-    const curResp = await fetch(`data/curated.json?t=${Date.now()}`, { cache: 'no-store' });
+    const curResp = await fetch('data/curated.json', { cache: 'no-cache' });
     if (curResp.ok) {
       const parsed = await curResp.json();
       if (Array.isArray(parsed) && parsed.length) curatedList = parsed;
@@ -257,7 +258,7 @@ async function loadProjects() {
   let loadedFromNetwork = false;
   let lastSynced = '';
   try {
-    const r = await fetch(`data/github.json?t=${Date.now()}`, { cache: 'no-store' });
+    const r = await fetch('data/github.json', { cache: 'no-cache' });
     if (!r.ok) throw new Error('GitHub project data request failed');
     const data = await r.json();
     repos = Array.isArray(data) ? data : data.repos || [];
@@ -280,6 +281,16 @@ async function loadProjects() {
     }
   }
 
+  const sync = document.getElementById('projectSync');
+  sync.textContent = lastSynced
+    ? `Synced ${new Date(lastSynced).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}`
+    : '';
+  const fallback = repos.length ? 'Using cached projects.' : 'Showing curated projects only.';
+  setProjectsNotice(loadedFromNetwork ? '' : fallback, !loadedFromNetwork);
+  renderFilters(mergeProjects(curatedList, repos));
+}
+
+function mergeProjects(curatedList, repos) {
   const repoByKey = new Map(repos.map((r) => [norm(r.name), { ...r, _tags: projectTags(r) }]));
   const curatedOrder = new Map(curatedList.map((c, idx) => [norm(c.repo || c.name), idx]));
   const combined = new Map();
@@ -309,49 +320,79 @@ async function loadProjects() {
     }
   });
 
-  allProjects = [...combined.values()].sort((a, b) => {
+  return [...combined.values()].sort((a, b) => {
     if (a._priority !== b._priority) return a._priority - b._priority;
     return (b.pushed_at || b.updated_at || '').localeCompare(a.pushed_at || a.updated_at || '');
   });
+}
 
-  const chips = [...new Set(allProjects.flatMap((p) => p._tags || []))].sort((a, b) => a.localeCompare(b));
-  renderFilters(['All', ...chips]);
-  renderProjects('All');
+function projectCategory(project) {
+  // Some synced repositories have no topics; their overview still describes the stack.
+  const overview = project.topics?.length ? '' : project.overview;
+  const stack = [project.badge, ...project._tags, overview].join(' ');
+  const client = /\b(frontend|react|next\.js|html5?|canvas|chart\.js)\b/i.test(stack);
+  const server = /\b(backend|express|node\.js|fastapi|supabase|firebase|rest[- ]api)\b/i.test(stack);
+  if ((client && server) || /\bfull[- ]?stack\b/i.test(stack)) return 'Full-stack';
+  if (/\b(ai|rag|langchain|faiss|groq|gemini|n8n|automation)\b/i.test(stack)) return 'AI tools';
+  if (server) return 'Backend';
+  if (client) return 'Frontend';
+}
 
-  if (loadedFromNetwork && lastSynced) {
-    const dateLabel = new Date(lastSynced).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-    setProjectsStatus(`Showing ${allProjects.length} projects · synced ${dateLabel}`);
-  } else if (!loadedFromNetwork) {
-    setProjectsStatus('Showing curated project list (live GitHub snapshot unavailable).', true);
-  } else {
-    setProjectsStatus('');
+function renderFilters(projects) {
+  const filters = document.getElementById('filters');
+  const tagSelect = document.getElementById('projectTag');
+  const previousCategory = filters.querySelector('[aria-pressed="true"]')?.dataset.filter;
+  const buttons = [...filters.querySelectorAll('button')];
+  const groups = new Map(buttons.map((button) => [button.dataset.filter, []]));
+  groups.set('All', projects);
+  for (const project of projects) {
+    groups.get(projectCategory(project))?.push(project);
+    if (safeUrl(project.homepage)) groups.get('Live demos').push(project);
   }
+
+  function selectCategory(category, previousTag = '') {
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.filter === category));
+    }
+
+    // Only offer matching tags. Keep curated capitalization and preserve symbols such as C++.
+    const group = groups.get(category);
+    const tags = new Map();
+    for (const project of group) {
+      for (const tag of project._tags) {
+        const key = tag.toLowerCase();
+        if (!tags.has(key)) tags.set(key, tag);
+      }
+    }
+    tagSelect.replaceChildren(new Option('All tags', ''));
+    for (const [key, label] of [...tags].sort(([a], [b]) => a.localeCompare(b))) {
+      tagSelect.add(new Option(label, key));
+    }
+    tagSelect.disabled = !tags.size;
+    if (tags.has(previousTag)) tagSelect.value = previousTag;
+
+    function applyTag() {
+      const tag = tagSelect.value;
+      const matches = tag ? group.filter(p => p._tags.some(t => t.toLowerCase() === tag)) : group;
+      renderProjects(matches, projects.length);
+    }
+    tagSelect.onchange = applyTag;
+    applyTag();
+  }
+
+  // Reuse the buttons so the snapshot arriving won't interrupt keyboard navigation.
+  for (const button of buttons) {
+    const category = button.dataset.filter;
+    button.hidden = category !== 'All' && !groups.get(category).length;
+    button.onclick = () => selectCategory(category);
+  }
+  selectCategory(groups.get(previousCategory)?.length ? previousCategory : 'All', tagSelect.value);
+  document.getElementById('projectToolbar').hidden = false;
 }
 
-function renderFilters(tags) {
-  const box = document.getElementById('filters');
-  box.innerHTML = tags
-    .map(
-      (t, i) =>
-        `<button class="chip ${i === 0 ? 'selected' : ''}" type="button" aria-pressed="${i === 0 ? 'true' : 'false'}" data-filter="${esc(t)}">${esc(t)}</button>`
-    )
-    .join('');
-  box.querySelectorAll('button').forEach((b) => {
-    b.onclick = () => {
-      box.querySelectorAll('button').forEach((x) => {
-        const isSelected = x === b;
-        x.classList.toggle('selected', isSelected);
-        x.setAttribute('aria-pressed', String(isSelected));
-      });
-      renderProjects(b.dataset.filter);
-    };
-  });
-}
-
-function renderProjects(filter = 'All') {
-  const list = allProjects.filter(
-    (p) => filter === 'All' || (p._tags || []).some((t) => t.toLowerCase() === filter.toLowerCase())
-  );
+function renderProjects(list, total) {
+  const count = list.length === total ? total : `${list.length} of ${total}`;
+  document.getElementById('projectCount').textContent = `${count} ${total === 1 ? 'project' : 'projects'}`;
   const grid = document.getElementById('projectsGrid');
   grid.innerHTML = list.length
     ? list
@@ -384,6 +425,8 @@ function renderProjects(filter = 'All') {
     : '<div class="card empty">No projects match this filter yet.</div>';
 }
 
+// Keep filtering usable even while the network requests are pending.
+renderFilters(mergeProjects(fallbackCurated, []));
 loadProjects();
 
 function num(v) {
@@ -454,8 +497,6 @@ const profileFallbacks = {
   },
 };
 
-const profileVersion = {};
-
 async function loadProfile(id, path, url, type) {
   const root = document.getElementById(id);
   const sync = root.querySelector('.sync');
@@ -464,7 +505,7 @@ async function loadProfile(id, path, url, type) {
     let d = profileFallbacks[id];
     let fileLoaded = false;
     try {
-      const r = await fetch(`${path}?t=${Date.now()}`, { cache: 'no-store' });
+      const r = await fetch(path, { cache: 'no-cache' });
       if (r.ok) {
         const latest = await r.json();
         if (latest.lastSynced) {
@@ -476,8 +517,6 @@ async function loadProfile(id, path, url, type) {
       // Fallback to embedded snapshot.
     }
 
-    if (profileVersion[id] === d.lastSynced) return;
-    profileVersion[id] = d.lastSynced;
     sync.textContent =
       (fileLoaded ? 'Synced ' : 'Saved snapshot · ') +
       new Date(d.lastSynced).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -562,12 +601,6 @@ async function loadProfile(id, path, url, type) {
 
 loadProfile('leetcode', 'data/leetcode.json', 'https://leetcode.com/u/svr_kishore/', 'lc');
 loadProfile('gfg', 'data/gfg.json', 'https://www.geeksforgeeks.org/profile/svrkishonvno', 'gfg');
-
-setInterval(() => {
-  loadProjects();
-  loadProfile('leetcode', 'data/leetcode.json', 'https://leetcode.com/u/svr_kishore/', 'lc');
-  loadProfile('gfg', 'data/gfg.json', 'https://www.geeksforgeeks.org/profile/svrkishonvno', 'gfg');
-}, 60000);
 
 document.getElementById('copyEmail').onclick = async () => {
   try {
@@ -711,7 +744,7 @@ if (finePointer && !prefersReduced) {
     }
     const target = e.target instanceof Element ? e.target : null;
     const formField = !!target?.closest('input, textarea');
-    const hot = !formField && !!target?.closest('a, button, .chip');
+    const hot = !formField && !!target?.closest('a, button, select');
     ring.classList.toggle('hover', hot);
     ring.classList.toggle('form-hover', formField);
     glow.classList.toggle('form-hover', formField);
